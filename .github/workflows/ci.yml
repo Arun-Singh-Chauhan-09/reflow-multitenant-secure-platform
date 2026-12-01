@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  IMAGE: ghcr.io/arun-singh-chauhan-09/reflow-tenant-events
+  IMAGE: ghcr.io/arun-singh-chauhan-09/reflow-multitenant-secure-platform
 
 jobs:
   app-tests:

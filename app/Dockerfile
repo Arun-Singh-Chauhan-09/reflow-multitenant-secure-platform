@@ -12,6 +12,9 @@ RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
 # --- Stage 2: runtime ----------------------------------------------------------
 FROM python:3.15-slim
 
+LABEL org.opencontainers.image.source="https://github.com/Arun-Singh-Chauhan-09/reflow-multitenant-secure-platform" \
+      org.opencontainers.image.description="Tenant events API (portfolio project, not affiliated with Reflow)"
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
