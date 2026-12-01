@@ -6,7 +6,7 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 CLUSTER=reflow
-IMAGE=ghcr.io/arun-singh-chauhan-09/reflow-tenant-events:0.1.0
+IMAGE=ghcr.io/arun-singh-chauhan-09/reflow-multitenant-secure-platform:0.1.0
 
 for tool in docker kind kubectl helm python3; do
   command -v "$tool" >/dev/null || { echo "missing: $tool"; exit 1; }

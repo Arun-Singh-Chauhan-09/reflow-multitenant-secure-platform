@@ -5,7 +5,7 @@ tenant:
   adminGroup: ""            # IdP group mapped to the tenant-admin Role, e.g. tenant:acme:admins
 
 image:
-  repository: ghcr.io/arun-singh-chauhan-09/reflow-tenant-events
+  repository: ghcr.io/arun-singh-chauhan-09/reflow-multitenant-secure-platform
   tag: "0.1.0"
   pullPolicy: IfNotPresent
 
