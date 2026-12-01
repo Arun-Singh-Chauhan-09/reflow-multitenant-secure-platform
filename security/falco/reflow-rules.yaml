@@ -1,0 +1,42 @@
+# Runtime rules for tenant namespaces. They add to Falco's default ruleset.
+
+- macro: reflow_tenant_ns
+  condition: (k8s.ns.name startswith "tenant-")
+
+- rule: Shell spawned in tenant container
+  desc: >
+    Tenant pods run one Python process and nothing else. A shell inside one
+    means someone used `kubectl exec` or an attacker has code execution.
+  condition: >
+    spawned_process and container and reflow_tenant_ns
+    and proc.name in (sh, bash, dash, ash, zsh)
+  output: >
+    Shell in tenant container (tenant_ns=%k8s.ns.name pod=%k8s.pod.name
+    user=%user.name cmd=%proc.cmdline parent=%proc.pname)
+  priority: WARNING
+  tags: [reflow, tenant, mitre_execution]
+
+- rule: Tenant encryption key read by unexpected process
+  desc: Only the app's python process may read the mounted tenant key.
+  condition: >
+    open_read and container and reflow_tenant_ns
+    and fd.name startswith /var/run/tenant-key/
+    and not proc.name startswith python
+  output: >
+    Tenant key read by %proc.name (tenant_ns=%k8s.ns.name pod=%k8s.pod.name
+    file=%fd.name cmd=%proc.cmdline)
+  priority: CRITICAL
+  tags: [reflow, tenant, credential_access]
+
+- rule: Outbound connection from tenant pod
+  desc: >
+    Tenant pods only need DNS. NetworkPolicy blocks other egress; this rule
+    makes the attempt visible as well (data exfiltration signal).
+  condition: >
+    outbound and container and reflow_tenant_ns
+    and not fd.rport = 53
+  output: >
+    Unexpected egress from tenant pod (tenant_ns=%k8s.ns.name pod=%k8s.pod.name
+    dest=%fd.rip:%fd.rport cmd=%proc.cmdline)
+  priority: WARNING
+  tags: [reflow, tenant, exfiltration]

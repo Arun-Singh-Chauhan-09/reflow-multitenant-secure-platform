@@ -1,0 +1,61 @@
+{{- if eq .Values.keySource "external-secrets" }}
+# Cloud version: the key lives in AWS Secrets Manager, encrypted with this
+# tenant's own KMS key (terraform/aws/modules/tenant). Disabling that KMS key
+# makes the sync fail, and the pod goes unready — only for this tenant.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: tenant-key
+spec:
+  refreshInterval: 1m
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: {{ .Values.externalSecrets.storeName }}
+  target:
+    name: tenant-key
+    creationPolicy: Owner
+  data:
+    - secretKey: key
+      remoteRef:
+        key: {{ required "externalSecrets.remoteKey is required" .Values.externalSecrets.remoteKey | quote }}
+---
+{{- end }}
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tenant-events
+  annotations:
+    # Only Cloudflare may reach the origin; it terminates TLS and applies the WAF.
+    # Ranges from https://www.cloudflare.com/ips-v4/ — refresh them if Cloudflare changes the list.
+    nginx.ingress.kubernetes.io/whitelist-source-range: "173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22"
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  rules:
+    - host: {{ required "ingress.host is required" .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /events
+            pathType: Prefix
+            backend:
+              service:
+                name: tenant-events
+                port: { name: http }
+---
+{{- end }}
+{{- if .Values.monitoring.serviceMonitor }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: tenant-events
+  labels:
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      {{- include "tenant-app.selector" . | nindent 6 }}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+{{- end }}

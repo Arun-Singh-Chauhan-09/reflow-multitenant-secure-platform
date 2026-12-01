@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tenant-events
+  labels:
+    {{- include "tenant-app.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      {{- include "tenant-app.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "tenant-app.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: tenant-events
+      automountServiceAccountToken: false     # the app never talks to the Kubernetes API
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "tenant-app.selector" . | nindent 14 }}
+      containers:
+        - name: app
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: TENANT_ID
+              value: {{ .Values.tenant.id | quote }}
+            - name: KEY_FILE
+              value: /var/run/tenant-key/key
+            - name: MAX_EVENTS
+              value: {{ .Values.maxEvents | quote }}
+          readinessProbe:               # fails when the tenant key is missing or revoked
+            httpGet: { path: /readyz, port: http }
+            periodSeconds: 5
+            failureThreshold: 2
+          livenessProbe:                # only checks the process, never the key
+            httpGet: { path: /healthz, port: http }
+            periodSeconds: 10
+            failureThreshold: 3
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tenant-key
+              mountPath: /var/run/tenant-key
+              readOnly: true
+      volumes:
+        - name: tenant-key
+          secret:
+            secretName: tenant-key
+            defaultMode: 0440   # root:fsGroup, so the app user (group 10001) can read it

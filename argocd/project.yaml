@@ -1,0 +1,20 @@
+# Guardrail: tenant Applications may only deploy into tenant-* namespaces and
+# may not create cluster-wide objects, even if someone edits the chart.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  description: Isolated customer tenants
+  sourceRepos:
+    - https://github.com/Arun-Singh-Chauhan-09/reflow-multitenant-secure-platform.git
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "tenant-*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceBlacklist:
+    - group: ""
+      kind: Secret            # keys come from External Secrets or the bootstrap script, never from Git

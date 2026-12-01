@@ -1,0 +1,79 @@
+{
+  "title": "Reflow — Tenant overview",
+  "uid": "reflow-tenant-overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "time": { "from": "now-1h", "to": "now" },
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "tenant",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": { "query": "label_values(reflow_http_requests_total, tenant)", "refId": "tenant" },
+        "includeAll": true,
+        "multi": true,
+        "refresh": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1, "type": "timeseries", "title": "Requests per second",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "tenant:http_requests:rate5m{tenant=~\"$tenant\"}", "legendFormat": "{{tenant}}" } ]
+    },
+    {
+      "id": 2, "type": "timeseries", "title": "Error ratio (5xx) vs 99.9% SLO",
+      "gridPos": { "x": 8, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit" } },
+      "targets": [
+        { "refId": "A", "expr": "tenant:http_errors:ratio_rate5m{tenant=~\"$tenant\"}", "legendFormat": "{{tenant}}" },
+        { "refId": "B", "expr": "vector(0.001)", "legendFormat": "SLO threshold" }
+      ]
+    },
+    {
+      "id": 3, "type": "timeseries", "title": "p95 latency",
+      "gridPos": { "x": 16, "y": 0, "w": 8, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "s" } },
+      "targets": [ { "refId": "A", "expr": "histogram_quantile(0.95, sum by (tenant, le) (rate(reflow_http_request_duration_seconds_bucket{tenant=~\"$tenant\"}[5m])))", "legendFormat": "{{tenant}}" } ]
+    },
+    {
+      "id": 4, "type": "stat", "title": "Encryption key loaded",
+      "gridPos": { "x": 0, "y": 8, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "mappings": [ { "type": "value", "options": { "0": { "text": "REVOKED", "color": "red" }, "1": { "text": "OK", "color": "green" } } } ] } },
+      "targets": [ { "refId": "A", "expr": "min by (tenant) (reflow_tenant_key_loaded{tenant=~\"$tenant\"})", "legendFormat": "{{tenant}}" } ]
+    },
+    {
+      "id": 5, "type": "stat", "title": "Cross-tenant requests denied (1h)",
+      "gridPos": { "x": 6, "y": 8, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [ { "refId": "A", "expr": "sum by (tenant) (increase(reflow_cross_tenant_denied_total{tenant=~\"$tenant\"}[1h]))", "legendFormat": "{{tenant}}" } ]
+    },
+    {
+      "id": 6, "type": "stat", "title": "Estimated cost (USD / month)",
+      "gridPos": { "x": 12, "y": 8, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 } },
+      "targets": [ { "refId": "A", "expr": "tenant:cost_usd_per_hour:estimate{tenant=~\"$tenant\"} * 730", "legendFormat": "{{tenant}}" } ]
+    },
+    {
+      "id": 7, "type": "bargauge", "title": "Quota used",
+      "gridPos": { "x": 18, "y": 8, "w": 6, "h": 5 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": { "defaults": { "unit": "percentunit", "min": 0, "max": 1 } },
+      "targets": [ { "refId": "A", "expr": "kube_resourcequota{namespace=~\"tenant-.*\", type=\"used\"} / ignoring(type) kube_resourcequota{namespace=~\"tenant-.*\", type=\"hard\"}", "legendFormat": "{{namespace}} {{resource}}" } ]
+    },
+    {
+      "id": 8, "type": "logs", "title": "Tenant logs (Loki)",
+      "gridPos": { "x": 0, "y": 13, "w": 24, "h": 9 },
+      "datasource": { "type": "loki", "uid": "loki" },
+      "targets": [ { "refId": "A", "expr": "{tenant=~\"$tenant\"}" } ]
+    }
+  ]
+}

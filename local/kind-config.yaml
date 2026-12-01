@@ -1,0 +1,9 @@
+# kind >= v0.24: its default CNI (kindnet) enforces NetworkPolicy, which the
+# cross-tenant drill depends on. Check with `kind version`.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: reflow
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker

@@ -1,0 +1,37 @@
+# helm upgrade --install kube-prometheus-stack prometheus-community/kube-prometheus-stack \
+#   -n monitoring --create-namespace -f observability/values-kube-prometheus-stack.yaml
+grafana:
+  adminPassword: ""          # empty = chart generates one; read it from the Secret
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: monitoring
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      url: http://loki.monitoring:3100
+
+alertmanager:
+  config:
+    route:
+      receiver: default
+      group_by: [alertname, tenant, namespace]
+      routes:
+        - matchers: ['team="security"']
+          receiver: security
+        - matchers: ['severity="critical"']
+          receiver: oncall
+    receivers:
+      # Replace with Slack / PagerDuty / email. Kept as no-op receivers so the
+      # demo runs without secrets; alerts are still visible in the Alertmanager UI.
+      - name: default
+      - name: oncall
+      - name: security
+
+prometheus:
+  prometheusSpec:
+    retention: 7d
+    resources:
+      requests: { cpu: 200m, memory: 512Mi }
