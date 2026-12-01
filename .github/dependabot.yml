@@ -12,3 +12,8 @@ updates:
   - package-ecosystem: terraform
     directories: [/terraform/aws, /terraform/cloudflare]
     schedule: { interval: weekly }
+    # Major provider/module versions change resource schemas; upgrade those
+    # deliberately in their own PR, not through an automatic bump.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]

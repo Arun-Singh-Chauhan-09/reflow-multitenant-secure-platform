@@ -1,8 +1,8 @@
 # Pin the base image by digest before you rely on it:
-#   docker pull python:3.13-slim
-#   docker inspect --format '{{index .RepoDigests 0}}' python:3.13-slim
-# then use FROM python:3.13-slim@sha256:<digest>. Dependabot keeps the digest current.
-FROM python:3.13-slim
+#   docker pull python:3.15-slim
+#   docker inspect --format '{{index .RepoDigests 0}}' python:3.15-slim
+# then use FROM python:3.15-slim@sha256:<digest>. Dependabot keeps the digest current.
+FROM python:3.15-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

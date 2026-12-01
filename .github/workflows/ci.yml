@@ -19,18 +19,18 @@ jobs:
   app-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: "3.15"
       - run: pip install -r app/requirements.txt pytest
       - run: cd app && pytest -q
 
   kubernetes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: azure/setup-helm@v4
+      - uses: actions/checkout@v7
+      - uses: azure/setup-helm@v5
       - name: helm lint + render every tenant
         run: |
           mkdir -p rendered
@@ -70,8 +70,8 @@ jobs:
       matrix:
         dir: [terraform/aws, terraform/cloudflare]
     steps:
-      - uses: actions/checkout@v4
-      - uses: hashicorp/setup-terraform@v3
+      - uses: actions/checkout@v7
+      - uses: hashicorp/setup-terraform@v4
       - run: terraform fmt -check -recursive
         working-directory: ${{ matrix.dir }}
       - run: terraform init -backend=false -input=false
@@ -82,9 +82,9 @@ jobs:
   security-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy — IaC misconfigurations (Terraform, Kubernetes, Dockerfile)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
@@ -92,7 +92,7 @@ jobs:
           exit-code: "1"
           trivyignores: .trivyignore
       - name: Trivy — secrets committed by mistake
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scanners: secret
@@ -114,11 +114,11 @@ jobs:
       packages: write   # push to GHCR
       id-token: write   # keyless cosign signing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: build
         run: docker build -t "$IMAGE:${{ github.sha }}" app/
       - name: Trivy — image vulnerabilities (fail on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: HIGH,CRITICAL
