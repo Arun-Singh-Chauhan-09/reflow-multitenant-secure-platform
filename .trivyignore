@@ -1,3 +1,9 @@
-# Every entry needs a reason. Empty on purpose: fix findings, don't hide them.
-# Example:
-# AVD-AWS-0057  # reason, owner, review date
+# Every entry needs a reason. Fix findings first; accept only what is justified.
+
+# Node security group egress to 0.0.0.0/0 (from terraform-aws-modules/eks defaults).
+# Nodes need HTTPS out (through the NAT gateway) to pull images and call AWS APIs.
+# Risk accepted for the demo; to remove it in production, add VPC endpoints for
+# ECR, S3, STS, KMS and Secrets Manager and restrict egress to those prefix lists.
+# Pod egress is separately locked down to DNS only by NetworkPolicy.
+AWS-0104
+AVD-AWS-0104
