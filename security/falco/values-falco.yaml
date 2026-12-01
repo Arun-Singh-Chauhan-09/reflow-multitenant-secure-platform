@@ -1,0 +1,12 @@
+# helm upgrade --install falco falcosecurity/falco -n falco --create-namespace \
+#   -f security/falco/values-falco.yaml --set-file 'customRules.reflow-rules\.yaml=security/falco/reflow-rules.yaml'
+driver:
+  kind: modern_ebpf          # no kernel module; needs a BTF-enabled kernel (see README for WSL2)
+
+falcosidekick:
+  enabled: true
+  config:
+    alertmanager:
+      # Falco findings land in the same Alertmanager (and on-call routes) as Prometheus alerts.
+      hostport: http://kube-prometheus-stack-alertmanager.monitoring:9093
+      minimumpriority: warning

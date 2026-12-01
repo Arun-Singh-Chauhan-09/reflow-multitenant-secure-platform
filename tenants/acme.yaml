@@ -1,0 +1,4 @@
+# Adding a tenant = adding one file like this. Argo CD picks it up automatically.
+name: acme
+tier: enterprise
+adminGroup: "tenant:acme:admins"

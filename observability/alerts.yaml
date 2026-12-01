@@ -1,0 +1,97 @@
+# Picked up by kube-prometheus-stack because of the `release` label.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: reflow-tenants
+  namespace: monitoring
+  labels:
+    release: kube-prometheus-stack
+spec:
+  groups:
+    # ------------------------------------------------------------------
+    # Recording rules: per-tenant numbers the dashboard and alerts reuse
+    # ------------------------------------------------------------------
+    - name: reflow-tenant-recording
+      rules:
+        - record: tenant:http_requests:rate5m
+          expr: sum by (tenant) (rate(reflow_http_requests_total[5m]))
+        - record: tenant:http_errors:ratio_rate5m
+          expr: |
+            sum by (tenant) (rate(reflow_http_requests_total{code=~"5.."}[5m]))
+            / clamp_min(sum by (tenant) (rate(reflow_http_requests_total[5m])), 1e-9)
+        - record: tenant:http_errors:ratio_rate1h
+          expr: |
+            sum by (tenant) (rate(reflow_http_requests_total{code=~"5.."}[1h]))
+            / clamp_min(sum by (tenant) (rate(reflow_http_requests_total[1h])), 1e-9)
+        # Estimated cost per tenant from what its pods *request*.
+        # Assumed prices (edit for your region/instance type):
+        #   0.048 USD per vCPU-hour, 0.0065 USD per GiB-hour.
+        - record: tenant:cost_usd_per_hour:estimate
+          expr: |
+            label_replace(
+              sum by (namespace) (kube_pod_container_resource_requests{namespace=~"tenant-.*", resource="cpu"}) * 0.048
+              + sum by (namespace) (kube_pod_container_resource_requests{namespace=~"tenant-.*", resource="memory"}) / 1024^3 * 0.0065,
+              "tenant", "$1", "namespace", "tenant-(.*)"
+            )
+
+    # ------------------------------------------------------------------
+    # Reliability: 99.9% availability SLO, multi-window burn-rate alerts
+    # ------------------------------------------------------------------
+    - name: reflow-tenant-slo
+      rules:
+        - alert: TenantErrorBudgetBurnFast
+          # 14.4x burn = the whole 30-day budget gone in ~2 days.
+          expr: |
+            tenant:http_errors:ratio_rate5m > (14.4 * 0.001)
+            and tenant:http_errors:ratio_rate1h > (14.4 * 0.001)
+          for: 2m
+          labels: { severity: critical, team: platform }
+          annotations:
+            summary: "Tenant {{ $labels.tenant }} is burning its error budget fast"
+            runbook: "https://github.com/Arun-Singh-Chauhan-09/reflow-multitenant-secure-platform/blob/main/drills/README.md"
+        - alert: TenantUnavailable
+          expr: kube_deployment_status_replicas_available{namespace=~"tenant-.*", deployment="tenant-events"} == 0
+          for: 1m
+          labels: { severity: critical, team: platform }
+          annotations:
+            summary: "No ready pods for {{ $labels.namespace }}"
+
+    # ------------------------------------------------------------------
+    # Security
+    # ------------------------------------------------------------------
+    - name: reflow-tenant-security
+      rules:
+        - alert: TenantKeyUnavailable
+          expr: max by (tenant) (reflow_tenant_key_loaded) == 0
+          for: 1m
+          labels: { severity: critical, team: security }
+          annotations:
+            summary: "Tenant {{ $labels.tenant }} cannot load its encryption key (revoked, rotated or KMS disabled)"
+        - alert: CrossTenantAccessAttempt
+          expr: sum by (tenant) (increase(reflow_cross_tenant_denied_total[5m])) > 0
+          labels: { severity: warning, team: security }
+          annotations:
+            summary: "Requests for another tenant's data reached tenant {{ $labels.tenant }} and were denied"
+
+    # ------------------------------------------------------------------
+    # Noisy neighbour and cost
+    # ------------------------------------------------------------------
+    - name: reflow-tenant-capacity
+      rules:
+        - alert: TenantQuotaNearlyFull
+          expr: |
+            kube_resourcequota{namespace=~"tenant-.*", type="used"}
+            / ignoring(type) kube_resourcequota{namespace=~"tenant-.*", type="hard"} > 0.9
+          for: 5m
+          labels: { severity: warning, team: platform }
+          annotations:
+            summary: "{{ $labels.namespace }} is using over 90% of its {{ $labels.resource }} quota"
+        - alert: TenantRequestSpike
+          expr: |
+            sum by (tenant) (rate(reflow_http_requests_total[1m])) > 20
+            and sum by (tenant) (rate(reflow_http_requests_total[1m]))
+                > 5 * sum by (tenant) (rate(reflow_http_requests_total[30m]))
+          for: 2m
+          labels: { severity: warning, team: platform }
+          annotations:
+            summary: "Tenant {{ $labels.tenant }} traffic is 5x its 30-minute average"

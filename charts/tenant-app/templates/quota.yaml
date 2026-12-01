@@ -1,0 +1,29 @@
+{{- $q := index .Values.quota .Values.tenant.tier }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+  labels:
+    {{- include "tenant-app.labels" . | nindent 4 }}
+spec:
+  hard:
+    pods: {{ $q.pods | quote }}
+    requests.cpu: {{ $q.cpu | quote }}
+    limits.cpu: {{ $q.cpu | quote }}
+    requests.memory: {{ $q.memory | quote }}
+    limits.memory: {{ $q.memory | quote }}
+    services: {{ $q.services | quote }}
+    services.loadbalancers: "0"     # tenants never get their own public load balancer
+    services.nodeports: "0"
+---
+# Gives defaults to any pod created without requests/limits, so the quota can count it.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: tenant-defaults
+spec:
+  limits:
+    - type: Container
+      default:        { cpu: 250m, memory: 128Mi }
+      defaultRequest: { cpu: 50m,  memory: 64Mi }
+      max:            { cpu: "1",  memory: 1Gi }

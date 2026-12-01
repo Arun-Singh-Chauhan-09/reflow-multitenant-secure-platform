@@ -1,0 +1,42 @@
+# Overridden per tenant by tenants/<name>.yaml through the Argo CD ApplicationSet.
+tenant:
+  id: example
+  tier: standard            # standard | enterprise — enterprise gets a bigger quota
+  adminGroup: ""            # IdP group mapped to the tenant-admin Role, e.g. tenant:acme:admins
+
+image:
+  repository: ghcr.io/arun-singh-chauhan-09/reflow-tenant-events
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+replicas: 2
+
+serviceAccount:
+  roleArn: ""               # AWS only: output tenant_role_arns from terraform/aws
+
+resources:
+  requests: { cpu: 50m, memory: 64Mi }
+  limits:   { cpu: 250m, memory: 128Mi }
+
+# Hard ceiling for the whole namespace. A noisy tenant hits this, not its neighbours.
+quota:
+  standard:   { pods: "6",  cpu: "1", memory: 1Gi, services: "3" }
+  enterprise: { pods: "20", cpu: "4", memory: 4Gi, services: "10" }
+
+maxEvents: 10000
+
+# Where the tenant's encryption key comes from:
+#   secret           — a Secret named tenant-key already exists (local kind setup)
+#   external-secrets — synced from AWS Secrets Manager, encrypted with the tenant's KMS key
+keySource: secret
+externalSecrets:
+  storeName: aws-secrets-manager
+  remoteKey: ""             # e.g. reflow/tenants/acme/data-key
+
+ingress:
+  enabled: false
+  className: nginx
+  host: ""                  # e.g. acme.reflow.example — proxied through Cloudflare
+
+monitoring:
+  serviceMonitor: true      # needs the Prometheus Operator CRDs (kube-prometheus-stack)

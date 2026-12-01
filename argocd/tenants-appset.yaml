@@ -1,0 +1,47 @@
+# One Argo CD Application per file in tenants/. Delete the file and the tenant is
+# removed (prune); add a file and a new isolated namespace appears.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenants
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: https://github.com/Arun-Singh-Chauhan-09/reflow-multitenant-secure-platform.git
+        revision: main
+        files:
+          - path: "tenants/*.yaml"
+  template:
+    metadata:
+      name: "tenant-{{ .name }}"
+      labels:
+        reflow.dev/tenant: "{{ .name }}"
+    spec:
+      project: tenants
+      source:
+        repoURL: https://github.com/Arun-Singh-Chauhan-09/reflow-multitenant-secure-platform.git
+        targetRevision: main
+        path: charts/tenant-app
+        helm:
+          valuesObject:
+            tenant:
+              id: "{{ .name }}"
+              tier: "{{ .tier }}"
+              adminGroup: "{{ .adminGroup }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "tenant-{{ .name }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+        managedNamespaceMetadata:
+          labels:
+            reflow.dev/tenant: "{{ .name }}"
+            pod-security.kubernetes.io/enforce: restricted
+            pod-security.kubernetes.io/enforce-version: latest

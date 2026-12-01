@@ -1,0 +1,3 @@
+# The "before" state: how this app would run on Heroku.
+# docs/MIGRATION.md walks through moving it to EKS without changing app code.
+web: PORT=$PORT KEY_FILE=/app/.tenant-key python app.py
