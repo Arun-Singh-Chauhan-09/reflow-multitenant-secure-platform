@@ -19,7 +19,7 @@ jobs:
   app-tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -29,7 +29,7 @@ jobs:
   kubernetes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: azure/setup-helm@v4
       - name: helm lint + render every tenant
         run: |
@@ -70,7 +70,7 @@ jobs:
       matrix:
         dir: [terraform/aws, terraform/cloudflare]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: hashicorp/setup-terraform@v3
       - run: terraform fmt -check -recursive
         working-directory: ${{ matrix.dir }}
@@ -82,7 +82,7 @@ jobs:
   security-scan:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Trivy — IaC misconfigurations (Terraform, Kubernetes, Dockerfile)
         uses: aquasecurity/trivy-action@0.29.0
         with:
@@ -114,7 +114,7 @@ jobs:
       packages: write   # push to GHCR
       id-token: write   # keyless cosign signing
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: build
         run: docker build -t "$IMAGE:${{ github.sha }}" app/
       - name: Trivy — image vulnerabilities (fail on fixable HIGH/CRITICAL)
