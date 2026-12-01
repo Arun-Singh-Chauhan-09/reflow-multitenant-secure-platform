@@ -84,7 +84,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy — IaC misconfigurations (Terraform, Kubernetes, Dockerfile)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: config
           scan-ref: .
@@ -92,7 +92,7 @@ jobs:
           exit-code: "1"
           trivyignores: .trivyignore
       - name: Trivy — secrets committed by mistake
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scanners: secret
@@ -118,7 +118,7 @@ jobs:
       - name: build
         run: docker build -t "$IMAGE:${{ github.sha }}" app/
       - name: Trivy — image vulnerabilities (fail on fixable HIGH/CRITICAL)
-        uses: aquasecurity/trivy-action@0.29.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: ${{ env.IMAGE }}:${{ github.sha }}
           severity: HIGH,CRITICAL
